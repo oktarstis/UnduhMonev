@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daftar Unduhan File</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+            padding: 2rem 1rem;
+        }
+        .container {
+            max-width: 740px;
+            margin: 0 auto;
+        }
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        header h1 {
+            font-size: 1.75rem;
+            margin-bottom: 0.4rem;
+        }
+        header p {
+            color: #64748b;
+            font-size: 0.95rem;
+        }
+        .search-box {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            margin-bottom: 1.5rem;
+            outline: none;
+        }
+        .search-box:focus {
+            border-color: #2563eb;
+        }
+        .file-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .file-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .file-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .file-info h3 {
+            font-size: 1.05rem;
+            margin-bottom: 0.25rem;
+            word-break: break-word;
+        }
+        .file-info p {
+            font-size: 0.875rem;
+            color: #64748b;
+            margin-bottom: 0.6rem;
+        }
+        .meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.65rem;
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+        .badge {
+            background: #eff6ff;
+            color: #2563eb;
+            padding: 0.15rem 0.5rem;
+            border-radius: 4px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .badge-count {
+            background: #ecfdf5;
+            color: #059669;
+            padding: 0.15rem 0.55rem;
+            border-radius: 4px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .btn-download {
+            background-color: #2563eb;
+            color: #ffffff;
+            text-decoration: none;
+            padding: 0.65rem 1.2rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            white-space: nowrap;
+            transition: background-color 0.2s;
+        }
+        .btn-download:hover {
+            background-color: #1d4ed8;
+        }
+        .status-msg {
+            text-align: center;
+            color: #64748b;
+            padding: 2rem;
+            background: #ffffff;
+            border: 1px dashed #cbd5e1;
+            border-radius: 10px;
+        }
+        @media (max-width: 540px) {
+            .file-card {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .btn-download {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Pusat Unduhan File</h1>
+        <p>Daftar dokumen dan dataset resmi beserta statistik unduhan real-time.</p>
+    </header>
+
+    <input type="text" id="searchInput" class="search-box" placeholder="Cari nama file atau versi rilis..." onkeyup="filterFiles()">
+
+    <div class="file-list" id="fileList">
+        <div class="status-msg">Memuat daftar file dari GitHub Releases...</div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // KONFIGURASI REPOSITORI GITHUB KAMU
+    // ==========================================
+    const GITHUB_USERNAME = "GANTI_USERNAME_KAMU";
+    const GITHUB_REPO     = "GANTI_NAMA_REPO_KAMU";
+    // ==========================================
+
+    function formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        const k = 1024;
+        const sizes = ['B', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function formatDate(isoString) {
+        const date = new Date(isoString);
+        return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    async function loadGitHubReleases() {
+        const container = document.getElementById('fileList');
+        const apiUrl = `https://api.github.com/repos/${GITHUB_USERNAME}/${GITHUB_REPO}/releases`;
+
+        try {
+            const response = await fetch(apiUrl);
+            if (!response.ok) throw new Error(`Gagal memuat data (Status: ${response.status})`);
+            
+            const releases = await response.json();
+            let html = '';
+            let totalFiles = 0;
+
+            releases.forEach(release => {
+                const releaseTitle = release.name || release.tag_name;
+                
+                release.assets.forEach(asset => {
+                    totalFiles++;
+                    const ext = asset.name.includes('.') ? asset.name.split('.').pop() : 'FILE';
+                    const size = formatBytes(asset.size);
+                    const updated = formatDate(asset.updated_at);
+                    const downloads = asset.download_count.toLocaleString('id-ID');
+
+                    html += `
+                        <div class="file-card">
+                            <div class="file-info">
+                                <h3>${asset.name}</h3>
+                                <p>Rilis: <strong>${releaseTitle}</strong>${release.body ? ' — ' + release.body : ''}</p>
+                                <div class="meta">
+                                    <span class="badge">${ext}</span>
+                                    <span>${size}</span>
+                                    <span>${updated}</span>
+                                    <span class="badge-count" title="Total unduhan">
+                                        ⬇ ${downloads}x diunduh
+                                    </span>
+                                </div>
+                            </div>
+                            <a href="${asset.browser_download_url}" class="btn-download">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                                </svg>
+                                Unduh
+                            </a>
+                        </div>
+                    `;
+                });
+            });
+
+            if (totalFiles === 0) {
+                container.innerHTML = `<div class="status-msg">Belum ada file yang diunggah pada menu Releases repositori ini.</div>`;
+            } else {
+                container.innerHTML = html;
+            }
+
+        } catch (error) {
+            container.innerHTML = `<div class="status-msg">Terjadi kesalahan: ${error.message}. Pastikan nama username, repositori benar, dan repositori bersifat Public.</div>`;
+        }
+    }
+
+    function filterFiles() {
+        const keyword = document.getElementById('searchInput').value.toLowerCase();
+        document.querySelectorAll('.file-card').forEach(card => {
+            card.style.display = card.innerText.toLowerCase().includes(keyword) ? 'flex' : 'none';
+        });
+    }
+
+    loadGitHubReleases();
+</script>
+
+</body>
+</html>
